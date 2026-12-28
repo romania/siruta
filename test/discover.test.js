@@ -5,7 +5,7 @@ const { discoverLatest } = require('../scripts/update/discover');
 
 const manifest = {
   dataset: {
-    discoveryUrl: 'https://data.gov.ro/api/3/action/package_search?q=siruta&sort=metadata_modified%20desc',
+    discoveryUrl: 'https://data.gov.ro/api/3/action/package_search?q=siruta&sort=metadata_modified+desc&start=0&rows=100',
     organization: 'institutul-national-de-statistica',
     titlePattern: '^SIRUTA_s1[ _-](?<year>\\d{4})$',
     resourceFormat: 'CSV',
@@ -116,6 +116,7 @@ test('paginates package_search and selects a newer dataset from a later page', a
   const selected = await discoverLatest(manifest, fetchImpl);
 
   assert.equal(selected.datasetId, 'dataset-2027-later');
+  assert.equal(fetchImpl.calls[0].toString(), manifest.dataset.discoveryUrl);
   assert.deepEqual(
     fetchImpl.calls.map(url => ({
       q: url.searchParams.get('q'),
@@ -171,9 +172,6 @@ test('reports the CKAN operation, request URL and nested cause when fetch reject
     code: 'UND_ERR_CONNECT_TIMEOUT',
   });
   const rejection = new TypeError('fetch failed', { cause: nested });
-  const expectedUrl = new URL(manifest.dataset.discoveryUrl);
-  expectedUrl.searchParams.set('start', '0');
-  expectedUrl.searchParams.set('rows', '100');
 
   await assert.rejects(
     discoverLatest(manifest, async () => {
@@ -181,7 +179,7 @@ test('reports the CKAN operation, request URL and nested cause when fetch reject
     }, { attempts: 3, delayMs: 0 }),
     error => {
       assert.match(error.message, /Descoperirea CKAN/);
-      assert.ok(error.message.includes(expectedUrl.toString()));
+      assert.ok(error.message.includes(manifest.dataset.discoveryUrl));
       assert.match(error.message, /fetch failed/);
       assert.match(error.message, /UND_ERR_CONNECT_TIMEOUT/);
       assert.match(error.message, /Connect Timeout Error/);
@@ -189,6 +187,42 @@ test('reports the CKAN operation, request URL and nested cause when fetch reject
       return true;
     }
   );
+});
+
+test('respects a positive rows query parameter from discoveryUrl and rejects invalid rows', async () => {
+  const customManifest = {
+    dataset: {
+      ...manifest.dataset,
+      discoveryUrl: 'https://data.gov.ro/api/3/action/package_search?q=siruta&sort=metadata_modified+desc&start=0&rows=2',
+    },
+  };
+  const pages = new Map([
+    [0, [dataset(2025, 'a'), unrelated(0)]],
+    [2, [dataset(2026, 'b')]],
+  ]);
+  pages.count = 3;
+  const fetchImpl = pagedFetch(pages);
+
+  const selected = await discoverLatest(customManifest, fetchImpl);
+  assert.equal(selected.datasetId, 'dataset-2026-b');
+  assert.deepEqual(
+    fetchImpl.calls.map(url => ({ start: url.searchParams.get('start'), rows: url.searchParams.get('rows') })),
+    [{ start: '0', rows: '2' }, { start: '2', rows: '2' }]
+  );
+
+  for (const badRows of ['0', '-5', 'abc', '']) {
+    await assert.rejects(
+      discoverLatest({
+        dataset: {
+          ...manifest.dataset,
+          discoveryUrl: `https://data.gov.ro/api/3/action/package_search?q=siruta&rows=${badRows}`,
+        },
+      }, async () => {
+        throw new Error('nu trebuie apelat');
+      }),
+      /rows/i
+    );
+  }
 });
 
 test('retries transient CKAN fetch failures and succeeds on a later attempt', async () => {

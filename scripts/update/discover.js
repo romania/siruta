@@ -5,12 +5,18 @@ const { fetchWithDiagnostics } = require('./network');
 async function discoverLatest(manifest, fetchImpl = fetch, networkOptions = {}) {
   const config = manifest?.dataset;
   assert.ok(config, 'Configurația dataset lipsește din manifest.');
-  const rows = 100;
+  const baseUrl = new URL(config.discoveryUrl);
+  const rawRows = baseUrl.searchParams.get('rows');
+  const rows = rawRows === null ? 100 : (/^\d+$/.test(rawRows) ? Number(rawRows) : NaN);
+  assert.ok(
+    Number.isSafeInteger(rows) && rows > 0,
+    'Parametrul rows din discovery_url trebuie să fie un întreg pozitiv.'
+  );
   const results = [];
   let count = null;
 
   for (let start = 0; count === null || start < count; start += rows) {
-    const url = new URL(config.discoveryUrl);
+    const url = new URL(baseUrl);
     url.searchParams.set('start', String(start));
     url.searchParams.set('rows', String(rows));
 
