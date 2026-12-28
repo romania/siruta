@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { fetchWithDiagnostics } = require('./network');
 
-async function discoverLatest(manifest, fetchImpl = fetch) {
+async function discoverLatest(manifest, fetchImpl = fetch, networkOptions = {}) {
   const config = manifest?.dataset;
   assert.ok(config, 'Configurația dataset lipsește din manifest.');
   const rows = 100;
@@ -17,7 +17,8 @@ async function discoverLatest(manifest, fetchImpl = fetch) {
     const response = await fetchWithDiagnostics(
       fetchImpl,
       url.toString(),
-      'Descoperirea CKAN'
+      'Descoperirea CKAN',
+      networkOptions
     );
     assert.ok(response.ok, `Descoperirea CKAN a eșuat cu status ${response.status}.`);
     const payload = await response.json();

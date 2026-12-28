@@ -57,7 +57,7 @@ test('reports the CSV operation, request URL and nested cause when fetch rejects
   await assert.rejects(
     downloadCSV({ url }, async () => {
       throw rejection;
-    }),
+    }, { attempts: 3, delayMs: 0 }),
     error => {
       assert.match(error.message, /Descărcarea CSV/);
       assert.ok(error.message.includes(url));
