@@ -178,7 +178,7 @@ test('reports the CKAN operation, request URL and nested cause when fetch reject
   await assert.rejects(
     discoverLatest(manifest, async () => {
       throw rejection;
-    }),
+    }, { attempts: 3, delayMs: 0 }),
     error => {
       assert.match(error.message, /Descoperirea CKAN/);
       assert.ok(error.message.includes(expectedUrl.toString()));
@@ -189,6 +189,24 @@ test('reports the CKAN operation, request URL and nested cause when fetch reject
       return true;
     }
   );
+});
+
+test('retries transient CKAN fetch failures and succeeds on a later attempt', async () => {
+  const nested = Object.assign(new Error('Connect Timeout Error'), {
+    code: 'UND_ERR_CONNECT_TIMEOUT',
+  });
+  const rejection = new TypeError('fetch failed', { cause: nested });
+  let calls = 0;
+  const response = ckanResponse([dataset(2026, 'a')]);
+
+  const selected = await discoverLatest(manifest, async () => {
+    calls++;
+    if (calls < 3) throw rejection;
+    return response;
+  }, { attempts: 3, delayMs: 0 });
+
+  assert.equal(selected.datasetId, 'dataset-2026-a');
+  assert.equal(calls, 3);
 });
 
 test('rejects a title-matching SIRUTA S1 package from the wrong organization', async () => {

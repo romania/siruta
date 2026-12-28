@@ -6,12 +6,13 @@ const { fetchWithDiagnostics } = require('./network');
 const OFFICIAL_HEADER = 'SIRUTA;DENLOC;CODP;JUD;SIRSUP;TIP;NIV;MED;REGIUNE;FSJ;NUTS;LAU';
 const ALLOWED_CONTENT_TYPES = new Set(['text/csv', 'application/octet-stream']);
 
-async function downloadCSV(source, fetchImpl = fetch) {
+async function downloadCSV(source, fetchImpl = fetch, networkOptions = {}) {
   assert.ok(source?.url, 'URL-ul sursei CSV este obligatoriu.');
   const response = await fetchWithDiagnostics(
     fetchImpl,
     source.url,
-    'Descărcarea CSV'
+    'Descărcarea CSV',
+    networkOptions
   );
   assert.ok(response.ok, `Descărcarea CSV a eșuat cu status ${response.status}.`);
 
